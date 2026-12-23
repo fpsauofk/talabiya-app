@@ -1,0 +1,13 @@
+{
+  "name": "talabiya-app",
+  "version": "1.0.0",
+  "description": "طلبية - نظام المشتريات الدوائية",
+  "scripts": {
+    "build": "echo 'No build step needed'"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/cli": "^6.0.0",
+    "@capacitor/core": "^6.0.0"
+  }
+}
