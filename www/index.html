@@ -1,0 +1,323 @@
+```html
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>طلبية | نظام المشتريات الدوائية الذكي</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Cairo -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- SheetJS for Excel/CSV parsing -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <!-- PDF.js for PDF parsing -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        cairo: ['Cairo', 'sans-serif'],
+                    },
+                    colors: {
+                        teal: {
+                            50: '#f0fdfa',
+                            100: '#ccfbf1',
+                            500: '#14b8a6',
+                            600: '#0d9488',
+                            700: '#0f766e',
+                            800: '#115e59',
+                            900: '#134e4a',
+                        },
+                        slate: {
+                            850: '#152033',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: #f1f5f9;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .browser-tab-active {
+            background-color: #ffffff;
+            color: #0f766e;
+            box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.04);
+        }
+        .browser-tab-inactive {
+            background-color: transparent;
+            color: #475569;
+        }
+        .browser-tab-inactive:hover {
+            background-color: rgba(255, 255, 255, 0.5);
+        }
+        .fade-in {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden text-slate-800">
+
+    <!-- Browser-like Top Chrome & Navigation Header -->
+    <header class="bg-slate-200/90 border-b border-slate-300 select-none shrink-0">
+        <!-- Top Tab Strip -->
+        <div class="flex items-end justify-between px-3 pt-2 gap-2">
+            <div class="flex items-end gap-1.5 overflow-x-auto no-scrollbar">
+                <!-- App Brand Badge -->
+                <div class="flex items-center gap-2 px-3 py-1.5 mb-1 bg-teal-700 text-white rounded-lg shadow-sm shrink-0">
+                    <i data-lucide="pill" class="w-4 h-4"></i>
+                    <span class="font-bold text-sm tracking-wide">طلبية</span>
+                </div>
+
+                <!-- Browser Tab 1: Gemini Assistant (Default) -->
+                <button id="tab-gemini" onclick="switchView('gemini')" class="browser-tab-active flex items-center gap-2 px-4 py-2 rounded-t-xl text-sm font-semibold transition-all shrink-0">
+                    <i data-lucide="sparkles" class="w-4 h-4 text-teal-600"></i>
+                    <span>المساعد الذكي (Gemini)</span>
+                </button>
+
+                <!-- Browser Tab 2: Price Lists Dashboard -->
+                <button id="tab-dashboard" onclick="switchView('dashboard')" class="browser-tab-inactive flex items-center gap-2 px-4 py-2 rounded-t-xl text-sm font-semibold transition-all shrink-0">
+                    <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+                    <span>لوحة قوائم الأسعار</span>
+                    <span id="companies-count-badge" class="bg-teal-100 text-teal-800 text-xs font-bold px-2 py-0.5 rounded-full">0</span>
+                </button>
+            </div>
+
+            <!-- Quick AI Chat & Upload Actions -->
+            <div class="flex items-center gap-2 pb-1.5 shrink-0">
+                <button onclick="openUploadModal()" class="flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-teal-50 text-teal-700 border border-teal-200 rounded-lg text-xs font-bold transition shadow-sm">
+                    <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">رفع قائمة أسعار</span>
+                </button>
+                <button onclick="focusAIChat()" class="flex items-center gap-1.5 px-3.5 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-bold transition shadow-sm">
+                    <i data-lucide="message-square-plus" class="w-4 h-4"></i>
+                    <span>اسأل طلبية</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Simulated Browser Address Bar -->
+        <div class="bg-white px-3 py-1.5 border-t border-slate-200 flex items-center gap-2">
+            <div class="flex items-center gap-1 text-slate-400">
+                <button onclick="switchView('gemini')" class="p-1 hover:bg-slate-100 rounded-full transition" title="الرئيسية">
+                    <i data-lucide="home" class="w-4 h-4"></i>
+                </button>
+                <button onclick="refreshCurrentView()" class="p-1 hover:bg-slate-100 rounded-full transition" title="تحديث">
+                    <i data-lucide="rotate-cw" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="flex-1 flex items-center gap-2 bg-slate-100 px-3 py-1 rounded-full text-xs text-slate-600 border border-slate-200/80 overflow-hidden">
+                <i data-lucide="lock" class="w-3.5 h-3.5 text-teal-600 shrink-0"></i>
+                <span id="address-bar-url" class="truncate font-mono" dir="ltr">https://talabiya.app/gemini-assistant</span>
+            </div>
+            <div class="hidden md:flex items-center gap-2 text-xs text-slate-500">
+                <span class="flex items-center gap-1">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    <span>متصل بقواعد الأسعار</span>
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 overflow-hidden relative bg-slate-50">
+
+        <!-- VIEW 1: GEMINI AI ASSISTANT (DEFAULT) -->
+        <section id="view-gemini" class="h-full flex flex-col fade-in">
+            <!-- Chat Messages Scroll Container -->
+            <div id="chat-messages" class="flex-1 overflow-y-auto p-4 md:p-6 space-y-4 max-w-5xl w-full mx-auto">
+                <!-- Welcome Card -->
+                <div class="bg-white border border-teal-100 rounded-2xl p-5 shadow-sm flex flex-col md:flex-row gap-4 items-start">
+                    <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-teal-500 to-teal-700 text-white flex items-center justify-center shrink-0 shadow-md">
+                        <i data-lucide="sparkles" class="w-6 h-6"></i>
+                    </div>
+                    <div class="flex-1 space-y-2">
+                        <h2 class="text-lg font-bold text-slate-800">أهلاً بك في مساعد «طلبية» الذكي للمشتريات الدوائية</h2>
+                        <p class="text-sm text-slate-600 leading-relaxed">
+                            يمكنك البحث عن أي دواء بـ <strong>الاسم التجاري</strong> أو <strong>الاسم العلمي</strong> (بالعربية أو الإنجليزية)، وسأقوم بقراءة جميع قوائم الأسعار المرفوعة وعرض المطابقات والأسعار.
+                            كما يمكنك <strong>إرسال صورة</strong> لقائمة طلبات مكتوبة أو <strong>لصق قائمة أدوية</strong> لتحليلها وتوزيعها على أفضل الشركات سعراً، مع اقتراح <strong>البدائل العلمية من القوائم المتاحة فقط</strong> عند عدم توفر الاسم التجاري.
+                        </p>
+                        <!-- Quick Action Chips -->
+                        <div class="flex flex-wrap gap-2 pt-2">
+                            <button onclick="sendQuickPrompt('ابحث عن Amoxicillin')" class="px-3 py-1.5 bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 rounded-full text-xs font-semibold transition">
+                                🔍 ابحث عن Amoxicillin
+                            </button>
+                            <button onclick="sendQuickPrompt('ابحث عن Panadol Extra أو بديله العلمي')" class="px-3 py-1.5 bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 rounded-full text-xs font-semibold transition">
+                                💊 بديل علمي لـ Panadol Extra
+                            </button>
+                            <button onclick="sendQuickPrompt('قارن لي أفضل الأسعار لهذه الطلبية:\nAugmentin 1g\nPanadol\nOmeprazole 20mg\nAzithromycin 500mg')" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-full text-xs font-semibold transition">
+                                📋 تحليل قائمة أدوية وتوزيعها
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Chat Input Area -->
+            <div class="bg-white border-t border-slate-200 p-3 md:p-4 shrink-0">
+                <div class="max-w-5xl mx-auto">
+                    <!-- Attached Image Preview -->
+                    <div id="chat-attachment-preview" class="hidden mb-2 p-2 bg-teal-50 border border-teal-200 rounded-xl flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <img id="chat-attachment-img" src="" alt="مرفق" class="w-12 h-12 object-cover rounded-lg border border-teal-300">
+                            <div class="text-xs">
+                                <p id="chat-attachment-name" class="font-bold text-teal-900"></p>
+                                <p class="text-teal-700">سيتم مسح الصورة واستخراج أسماء الأدوية تلقائياً</p>
+                            </div>
+                        </div>
+                        <button onclick="clearChatAttachment()" class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition">
+                            <i data-lucide="x" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+
+                    <div class="flex items-end gap-2 bg-slate-50 border border-slate-300 focus-within:border-teal-500 focus-within:ring-2 focus-within:ring-teal-500/20 rounded-2xl p-2 transition">
+                        <!-- Attach Image Button -->
+                        <label class="p-2.5 text-slate-500 hover:text-teal-600 hover:bg-teal-50 rounded-xl cursor-pointer transition shrink-0" title="إرفاق صورة قائمة أدوية">
+                            <i data-lucide="image-plus" class="w-5 h-5"></i>
+                            <input type="file" id="chat-image-input" accept="image/*" class="hidden" onchange="handleChatImageUpload(event)">
+                        </label>
+
+                        <!-- Text Input -->
+                        <textarea id="chat-input" rows="1" placeholder="اكتب اسم الدواء (تجاري أو علمي) بالعربي أو الإنجليزي، أو الصق قائمة طلبية كاملة..." class="flex-1 bg-transparent border-0 focus:ring-0 outline-none resize-none text-sm py-2 px-1 max-h-36"></textarea>
+
+                        <!-- Send Button -->
+                        <button id="chat-send-btn" onclick="handleSendMessage()" class="p-2.5 bg-teal-600 hover:bg-teal-700 disabled:bg-slate-300 text-white rounded-xl transition shrink-0 shadow-sm flex items-center justify-center">
+                            <i data-lucide="send" class="w-5 h-5 rotate-180"></i>
+                        </button>
+                    </div>
+                    <p class="text-[11px] text-slate-400 text-center mt-1.5">
+                        يعتمد «طلبية» على قوائم الأسعار المرفوعة في لوحة التحكم فقط عند البحث واقتراح البدائل العلمية.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW 2: PRICE LISTS DASHBOARD -->
+        <section id="view-dashboard" class="h-full overflow-y-auto p-4 md:p-6 hidden fade-in">
+            <div class="max-w-6xl mx-auto space-y-6">
+                <!-- Dashboard Header -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div>
+                        <h1 class="text-xl font-bold text-slate-800 flex items-center gap-2">
+                            <i data-lucide="building-2" class="w-6 h-6 text-teal-600"></i>
+                            لوحة قوائم الأسعار
+                        </h1>
+                        <p class="text-sm text-slate-500 mt-1">
+                            مرتبة حسب <strong class="text-slate-700">تاريخ التحديث (الأحدث أولاً)</strong>. اضغط على أي شركة لتحديث أو استبدال ملف قائمة الأسعار الخاص بها.
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="openUploadModal()" class="flex items-center gap-2 px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-sm font-bold shadow-sm transition">
+                            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                            إضافة قائمة شركة جديدة
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Search / Filter Dashboard Bar -->
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <div class="relative flex-1">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="dashboard-search" oninput="renderDashboard()" placeholder="ابحث باسم الشركة أو اسم الدواء (تجاري / علمي)..." class="w-full pr-10 pl-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 outline-none transition">
+                    </div>
+                </div>
+
+                <!-- Companies Grid (Sorted by Date Descending) -->
+                <div id="companies-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <!-- Rendered dynamically via JS -->
+                </div>
+
+                <!-- Quick Summary Table of All Medicines -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+                        <h3 class="font-bold text-slate-800 flex items-center gap-2 text-sm">
+                            <i data-lucide="table" class="w-4 h-4 text-teal-600"></i>
+                            جميع الأصناف المسجلة في القوائم
+                        </h3>
+                        <span id="total-items-badge" class="text-xs font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">0 صنف</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-right">
+                            <thead class="bg-slate-50 text-slate-600 text-xs border-b border-slate-200">
+                                <tr>
+                                    <th class="px-4 py-3 font-bold">الاسم التجاري (Trade Name)</th>
+                                    <th class="px-4 py-3 font-bold">الاسم العلمي (Scientific Name)</th>
+                                    <th class="px-4 py-3 font-bold">الشركة</th>
+                                    <th class="px-4 py-3 font-bold">السعر</th>
+                                    <th class="px-4 py-3 font-bold">تاريخ القائمة</th>
+                                </tr>
+                            </thead>
+                            <tbody id="all-medicines-tbody" class="divide-y divide-slate-100">
+                                <!-- Rendered dynamically via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- UPLOAD / UPDATE COMPANY PRICE LIST MODAL -->
+    <div id="upload-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden fade-in">
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-teal-50/50">
+                <h3 id="modal-title" class="font-bold text-lg text-slate-800 flex items-center gap-2">
+                    <i data-lucide="file-up" class="w-5 h-5 text-teal-600"></i>
+                    رفع قائمة أسعار شركة
+                </h3>
+                <button onclick="closeUploadModal()" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-5 space-y-4">
+                <input type="hidden" id="modal-company-id">
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1.5">اسم الشركة الدوائية</label>
+                    <input type="text" id="modal-company-name" placeholder="مثال: شركة النيل للأدوية" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1.5">تاريخ القائمة</label>
+                    <input type="date" id="modal-company-date" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1.5">ملف قائمة الأسعار (جميع الصيغ مدعومة)</label>
+                    <label id="drop-zone" class="flex flex-col items-center justify-center border-2 border-dashed border-teal-300 bg-teal-50/40 hover:bg-teal-50 rounded-2xl p-6 cursor-pointer transition text-center">
+                        <i data-lucide="upload-cloud" class="w-10 h-10 text-teal-600 mb-2"></i>
+                        <span class="text-sm font-bold text-teal-800">اضغط لاختيار الملف أو اسحبه وأفلته هنا</span>
+                        <span class="text-xs text-slate-500 mt-1">PDF, Excel (.xlsx/.xls), CSV, TXT, Word (.docx), صور (JPG/PNG)</span>
+                        <input type="file" id="modal-file-input" class="hidden" accept=".pdf,.xlsx,.xls,.csv,.txt,.docx,.doc,image/*" onchange="handleModalFileSelect(event)">
+                    </label>
+                    <div id="modal-file-status" class="hidden mt-2 text-xs bg-slate-100 text-slate-700 px-3 py-2 rounded-lg flex items-center gap-2">
+                        <i data-lucide="file-check" class="w-4 h-4 text-teal-600 shrink-0"></i>
+                        <span id="modal-file-name" class="font-semibold truncate"></span>
+                    </div>
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button onclick="closeUploadModal()" class="px-4 py-2 text-sm font-semibold text-slate-600 hover:b
