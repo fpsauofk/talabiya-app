@@ -1,0 +1,9 @@
+{
+  "appId": "com.talabiya.app",
+  "appName": "طلبية",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  }
+}
